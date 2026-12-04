@@ -1,0 +1,214 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Minimal editorial light & obsidian dark tokens powered by native light-dark() */
+  --alap-canvas: light-dark(#f6f5f2, #0c0d10);
+  --alap-card: light-dark(#ffffff, #14161b);
+  --alap-subtle: light-dark(#efede8, #1c1f26);
+  --alap-hover: light-dark(#e9e6e0, #232730);
+  --alap-line: light-dark(#e6e3dc, #262a34);
+  --alap-line-strong: light-dark(#d4d0c7, #353b48);
+
+  --alap-ink: light-dark(#161618, #f4f4f6);
+  --alap-secondary: light-dark(#4a4a52, #b4b7c2);
+  --alap-muted: light-dark(#767680, #7d8290);
+
+  --alap-accent: light-dark(#2563eb, #3b82f6);
+  --alap-accent-hover: light-dark(#1d4ed8, #60a5fa);
+  --alap-accent-soft: light-dark(#eff4ff, #172554);
+  --alap-accent-ink: light-dark(#ffffff, #ffffff);
+
+  --alap-danger: light-dark(#dc2626, #f87171);
+  --alap-danger-soft: light-dark(#fef2f2, #3b1316);
+  --alap-success: light-dark(#16a34a, #4ade80);
+  --alap-success-soft: light-dark(#f0fdf4, #0f2e1c);
+  --alap-warning: light-dark(#d97706, #fbbf24);
+  --alap-warning-soft: light-dark(#fffbeb, #332208);
+
+  --alap-shadow-sm: light-dark(
+    0 1px 2px rgba(20, 20, 24, 0.04),
+    0 1px 2px rgba(0, 0, 0, 0.35)
+  );
+  --alap-shadow-md: light-dark(
+    0 8px 30px rgba(20, 20, 24, 0.07),
+    0 12px 34px rgba(0, 0, 0, 0.5)
+  );
+}
+
+@theme inline {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", -apple-system, sans-serif;
+
+  --color-canvas: var(--alap-canvas);
+  --color-card: var(--alap-card);
+  --color-subtle: var(--alap-subtle);
+  --color-hover: var(--alap-hover);
+  --color-line: var(--alap-line);
+  --color-line-strong: var(--alap-line-strong);
+
+  --color-ink: var(--alap-ink);
+  --color-secondary: var(--alap-secondary);
+  --color-muted: var(--alap-muted);
+
+  --color-accent: var(--alap-accent);
+  --color-accent-hover: var(--alap-accent-hover);
+  --color-accent-soft: var(--alap-accent-soft);
+  --color-accent-ink: var(--alap-accent-ink);
+
+  --color-danger: var(--alap-danger);
+  --color-danger-soft: var(--alap-danger-soft);
+  --color-success: var(--alap-success);
+  --color-success-soft: var(--alap-success-soft);
+  --color-warning: var(--alap-warning);
+  --color-warning-soft: var(--alap-warning-soft);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  button:not(:disabled),
+  a[href],
+  [role="button"] {
+    cursor: pointer;
+  }
+}
+
+/* Native <dialog> modal scroll containment and backdrop styling per Modern Web Guidance */
+dialog.alap-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--alap-line);
+  border-radius: 1.25rem;
+  background: var(--alap-card);
+  color: var(--alap-ink);
+  box-shadow: var(--alap-shadow-md);
+  max-height: calc(100dvh - 2rem);
+  width: min(560px, calc(100vw - 1.5rem));
+  overflow: hidden;
+}
+
+dialog.alap-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.alap-dialog.alap-dialog-lg {
+  width: min(760px, calc(100vw - 1.5rem));
+}
+
+dialog.alap-dialog.alap-dialog-story {
+  width: min(440px, calc(100vw - 1rem));
+  background: #0c0d10;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background-color: rgba(12, 13, 16, 0.58);
+  backdrop-filter: blur(5px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Subtle horizontal scrollbar hiding for story rail and category pills */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeSlideUp 0.2s ease-out both;
+}
+
+dialog.alap-dialog.alap-dialog-sheet {
+  width: min(420px, calc(100vw - 1.5rem));
+}
+
+@keyframes dialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+dialog.alap-dialog[open] {
+  animation: dialogIn 0.18s ease-out;
+}
+
+/* Mobile: every dialog becomes a bottom sheet; stories go full-screen */
+@media (max-width: 639px) {
+  dialog.alap-dialog,
+  dialog.alap-dialog.alap-dialog-lg,
+  dialog.alap-dialog.alap-dialog-sheet {
+    width: 100vw;
+    max-width: 100vw;
+    margin: auto 0 0;
+    max-height: 92dvh;
+    border-radius: 1.25rem 1.25rem 0 0;
+    border-bottom: none;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  dialog.alap-dialog.alap-dialog-story {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+    border: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
