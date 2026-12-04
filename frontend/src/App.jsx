@@ -22,7 +22,7 @@ import {
 } from './store/slices/discoverSlice';
 import { fetchFriendsOverview } from './store/slices/friendsSlice';
 import { fetchNotifications } from './store/slices/notificationsSlice';
-import { applyColorScheme, THEME_KEY } from './utils/theme';
+import { applyAccentPalette, applyColorScheme, getStoredAccent, THEME_KEY } from './utils/theme';
 
 // Route-level code splitting keeps the initial JS payload lean as the app grows
 const EventsPage = lazy(() => import('./pages/EventsPage'));
@@ -88,6 +88,10 @@ export default function App() {
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
+
+  useEffect(() => {
+    applyAccentPalette(user?.preferences?.accentColor || getStoredAccent());
+  }, [user?.preferences?.accentColor]);
 
   useEffect(() => {
     if (user && accessToken) {

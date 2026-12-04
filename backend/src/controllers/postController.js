@@ -56,6 +56,8 @@ export async function getFeed(req, res) {
     }
     if (filter === 'friends') {
       conditions.push({ author: { $in: [...(me.friends || []), me._id] } });
+    } else if (filter === 'following') {
+      conditions.push({ author: { $in: [...(me.following || []), me._id] } });
     } else if (filter === 'media') {
       conditions.push({ 'media.0': { $exists: true } });
     }

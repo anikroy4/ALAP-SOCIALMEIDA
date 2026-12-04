@@ -26,6 +26,7 @@ const notificationSchema = new mongoose.Schema(
         'story_react',
         'mention',
         'event_rsvp',
+        'new_follower',
       ],
       required: true,
     },

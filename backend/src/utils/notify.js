@@ -1,5 +1,18 @@
 import Notification from '../models/Notification.js';
+import User from '../models/User.js';
 import { emitToUser } from '../sockets/index.js';
+
+const TYPE_TO_SETTING = {
+  post_reaction: 'reactions',
+  story_react: 'reactions',
+  post_comment: 'comments',
+  comment_reply: 'comments',
+  friend_request: 'friendRequests',
+  friend_accept: 'friendRequests',
+  new_follower: 'followers',
+  mention: 'mentions',
+  event_rsvp: 'events',
+};
 
 export async function createNotification({
   recipient,
@@ -14,6 +27,19 @@ export async function createNotification({
   if (recipient.toString() === actor.toString()) return null;
 
   try {
+    // Respect recipient's granular notification settings and block list
+    const prefKey = TYPE_TO_SETTING[type];
+    const targetUser = await User.findById(recipient)
+      .select('notificationSettings blockedUsers')
+      .lean();
+    if (!targetUser) return null;
+    if (targetUser.blockedUsers?.some((id) => id.toString() === actor.toString())) {
+      return null;
+    }
+    if (prefKey && targetUser.notificationSettings?.[prefKey] === false) {
+      return null;
+    }
+
     const doc = await Notification.create({
       recipient,
       actor,

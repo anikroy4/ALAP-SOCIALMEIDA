@@ -31,7 +31,7 @@ export default function NotificationsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[640px] space-y-4">
+    <div className="mx-auto max-w-160 space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink">

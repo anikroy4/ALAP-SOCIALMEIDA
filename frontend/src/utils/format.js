@@ -136,6 +136,8 @@ export function describeNotification(n) {
       return `mentioned you in a post${n.meta ? `: "${n.meta}"` : ''}`;
     case 'event_rsvp':
       return `is ${n.meta === 'going' ? 'going to' : 'interested in'} ${n.event?.title || 'your event'}`;
+    case 'new_follower':
+      return 'started following you';
     default:
       return 'interacted with you';
   }

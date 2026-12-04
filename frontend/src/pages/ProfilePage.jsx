@@ -12,6 +12,7 @@ import {
   MapPin,
   MessageCircle,
   Pencil,
+  Rss,
   UserCheck,
   UserMinus,
   UserPlus,
@@ -24,9 +25,10 @@ import Avatar from '../components/common/Avatar';
 import PostCard from '../components/feed/PostCard';
 import PostComposer from '../components/feed/PostComposer';
 import EditProfileModal from '../components/profile/EditProfileModal';
+import ProfileAboutSection from '../components/profile/ProfileAboutSection';
 import useLivePostList from '../hooks/useLivePostList';
 import api from '../services/api';
-import { uploadUserMedia } from '../store/slices/authSlice';
+import { setAuthUser, uploadUserMedia } from '../store/slices/authSlice';
 import { startConversation } from '../store/slices/chatSlice';
 import {
   acceptFriendRequest,
@@ -49,6 +51,7 @@ export default function ProfilePage() {
   const [tab, setTab] = useState('posts');
   const [loading, setLoading] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
+  const [followBusyId, setFollowBusyId] = useState(null);
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
@@ -66,6 +69,7 @@ export default function ProfilePage() {
   }, [username, me?.username]);
 
   useEffect(() => {
+    setTab('posts');
     loadProfile();
   }, [loadProfile]);
 
@@ -80,6 +84,25 @@ export default function ProfilePage() {
     if (uploadUserMedia.fulfilled.match(res)) {
       dispatch(addToast(`${type === 'avatar' ? 'Profile photo' : 'Cover photo'} updated`, 'success'));
       loadProfile();
+    }
+  };
+
+  const handleToggleFollow = async (targetUserId, targetName) => {
+    setFollowBusyId(targetUserId);
+    try {
+      const { data: res } = await api.post(`/users/${targetUserId}/follow`);
+      dispatch(setAuthUser(res.user));
+      dispatch(
+        addToast(
+          res.following ? `Following ${targetName}` : `Unfollowed ${targetName}`,
+          res.following ? 'success' : 'neutral'
+        )
+      );
+      loadProfile();
+    } catch (err) {
+      dispatch(addToast(err.response?.data?.message || 'Could not update follow', 'error'));
+    } finally {
+      setFollowBusyId(null);
     }
   };
 
@@ -103,7 +126,7 @@ export default function ProfilePage() {
     );
   }
 
-  const { profile, relationshipStatus, mutualFriendsCount, postsCount, photos } = data;
+  const { profile, relationshipStatus, isFollowing, mutualFriendsCount, postsCount, photos } = data;
   const isSelf = relationshipStatus === 'self';
   const pinnedId = isSelf ? me?.pinnedPost : profile.pinnedPost;
   const orderedPosts = pinnedId
@@ -113,9 +136,64 @@ export default function ProfilePage() {
       ]
     : posts;
 
+  const followersList = profile.followers || [];
+  const followingList = profile.following || [];
+  const friendsList = profile.friends || [];
+  const myFollowingSet = new Set((me?.following || []).map((id) => String(id._id || id)));
+
+  const renderConnectionGrid = (list, emptyText) => (
+    <section className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
+      {list.length === 0 ? (
+        <div className="col-span-full rounded-2xl border border-line bg-card p-8 text-center text-sm text-muted">
+          {emptyText}
+        </div>
+      ) : (
+        list.map((person) => {
+          const isMe = person._id === me?._id;
+          const amFollowing = myFollowingSet.has(String(person._id));
+          return (
+            <div
+              key={person._id}
+              className="flex items-center justify-between gap-2.5 rounded-2xl border border-line bg-card p-3.5 transition hover:border-line-strong"
+            >
+              <Link to={`/profile/${person.username}`} className="flex min-w-0 flex-1 items-center gap-3">
+                <Avatar user={person} size="md" />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1">
+                    <p className="truncate text-sm font-semibold text-ink hover:underline">
+                      {person.name}
+                    </p>
+                    {person.isVerified && <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-accent" />}
+                  </div>
+                  <p className="truncate text-xs text-muted">
+                    {person.location || `@${person.username}`}
+                  </p>
+                </div>
+              </Link>
+              {!isMe && (
+                <button
+                  type="button"
+                  disabled={followBusyId === person._id}
+                  onClick={() => handleToggleFollow(person._id, person.name)}
+                  className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
+                    amFollowing
+                      ? 'border border-line bg-subtle text-secondary hover:bg-hover'
+                      : 'bg-accent text-accent-ink hover:bg-accent-hover'
+                  }`}
+                >
+                  {amFollowing ? 'Following' : 'Follow'}
+                </button>
+              )}
+            </div>
+          );
+        })
+      )}
+    </section>
+  );
+
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      {/* Cover + Profile Header Card */}
+      {/* Cover + Clean Non-Overlapping Profile Header */}
       <section className="overflow-hidden rounded-3xl border border-line bg-card shadow-xs">
         <div
           className="relative h-48 bg-subtle sm:h-64"
@@ -146,15 +224,12 @@ export default function ProfilePage() {
           )}
         </div>
 
-        <div className="px-6 pb-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div className="-mt-12 flex items-end gap-4 sm:-mt-16">
-              <div className="relative">
-                <Avatar
-                  user={profile}
-                  size="xl"
-                  className="rounded-full ring-4 ring-card"
-                />
+        <div className="px-5 pb-5 sm:px-6">
+          {/* Avatar overlaps cover; Name & Actions sit cleanly below cover */}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-5">
+              <div className="relative -mt-12 w-fit shrink-0 sm:-mt-14">
+                <Avatar user={profile} size="xl" className="rounded-full ring-4 ring-card" />
                 {isSelf && (
                   <label
                     title="Change profile photo"
@@ -171,22 +246,54 @@ export default function ProfilePage() {
                 )}
               </div>
 
-              <div className="pb-1">
-                <div className="flex items-center gap-1.5">
+              <div className="pt-1 sm:pt-3">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink">
                     {profile.name}
                   </h1>
                   {profile.isVerified && <BadgeCheck className="h-5 w-5 text-accent" />}
                 </div>
                 <p className="text-xs text-muted">
-                  @{profile.username} · {profile.friends?.length || 0} friends · {postsCount} posts
+                  @{profile.username}
                   {!isSelf && mutualFriendsCount > 0 && ` · ${mutualFriendsCount} mutual`}
                 </p>
+
+                {/* Followers / Following / Friends / Posts Stats */}
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setTab('followers')}
+                    className="text-secondary transition hover:text-ink"
+                  >
+                    <strong className="font-semibold text-ink">{followersList.length}</strong>{' '}
+                    {followersList.length === 1 ? 'follower' : 'followers'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTab('following')}
+                    className="text-secondary transition hover:text-ink"
+                  >
+                    <strong className="font-semibold text-ink">{followingList.length}</strong>{' '}
+                    following
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTab('friends')}
+                    className="text-secondary transition hover:text-ink"
+                  >
+                    <strong className="font-semibold text-ink">{friendsList.length}</strong>{' '}
+                    {friendsList.length === 1 ? 'friend' : 'friends'}
+                  </button>
+                  <span className="text-secondary">
+                    <strong className="font-semibold text-ink">{postsCount}</strong>{' '}
+                    {postsCount === 1 ? 'post' : 'posts'}
+                  </span>
+                </div>
               </div>
             </div>
 
             {/* Action Buttons */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 sm:pt-3">
               {isSelf ? (
                 <button
                   type="button"
@@ -197,6 +304,20 @@ export default function ProfilePage() {
                 </button>
               ) : (
                 <>
+                  <button
+                    type="button"
+                    disabled={followBusyId === profile._id}
+                    onClick={() => handleToggleFollow(profile._id, profile.name)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+                      isFollowing
+                        ? 'border border-line bg-subtle text-ink hover:bg-hover'
+                        : 'bg-accent text-accent-ink hover:bg-accent-hover'
+                    }`}
+                  >
+                    <Rss className="h-3.5 w-3.5" />
+                    {isFollowing ? 'Following' : 'Follow'}
+                  </button>
+
                   {relationshipStatus === 'none' && (
                     <button
                       type="button"
@@ -205,7 +326,7 @@ export default function ProfilePage() {
                         dispatch(addToast('Friend request sent', 'success'));
                         loadProfile();
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-ink hover:bg-accent-hover"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card px-4 py-2 text-xs font-semibold text-ink hover:bg-subtle"
                     >
                       <UserPlus className="h-3.5 w-3.5" /> Add friend
                     </button>
@@ -258,10 +379,10 @@ export default function ProfilePage() {
                         dispatch(addToast(`Removed ${profile.name} from friends`));
                         loadProfile();
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-subtle px-4 py-2 text-xs font-semibold text-ink hover:bg-danger-soft hover:text-danger"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-subtle px-3.5 py-2 text-xs font-semibold text-ink hover:bg-danger-soft hover:text-danger"
                     >
                       <UserCheck className="h-3.5 w-3.5" /> Friends
-                      <UserMinus className="ml-1 h-3 w-3 opacity-60" />
+                      <UserMinus className="ml-0.5 h-3 w-3 opacity-60" />
                     </button>
                   )}
 
@@ -285,18 +406,20 @@ export default function ProfilePage() {
           )}
 
           {/* Profile Tabs */}
-          <div className="mt-5 flex gap-1 border-t border-line pt-3">
+          <div className="no-scrollbar mt-5 flex gap-1 overflow-x-auto border-t border-line pt-3">
             {[
               ['posts', 'Posts'],
               ['about', 'About'],
-              ['friends', `Friends (${profile.friends?.length || 0})`],
+              ['followers', `Followers (${followersList.length})`],
+              ['following', `Following (${followingList.length})`],
+              ['friends', `Friends (${friendsList.length})`],
               ['photos', `Photos (${photos?.length || 0})`],
             ].map(([id, label]) => (
               <button
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
-                className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                className={`shrink-0 rounded-xl px-4 py-2 text-xs font-semibold transition ${
                   tab === id
                     ? 'bg-ink text-card'
                     : 'text-secondary hover:bg-subtle hover:text-ink'
@@ -312,7 +435,6 @@ export default function ProfilePage() {
       {/* Tab Body */}
       {tab === 'posts' && (
         <div className="grid gap-5 lg:grid-cols-[280px_1fr]">
-          {/* Intro Card */}
           <aside className="h-fit space-y-3 rounded-2xl border border-line bg-card p-4 text-xs text-secondary">
             <h2 className="text-xs font-semibold tracking-wider text-muted uppercase">Intro</h2>
             {profile.work && (
@@ -365,12 +487,9 @@ export default function ProfilePage() {
             </p>
           </aside>
 
-          {/* Timeline */}
           <div className="space-y-4">
             {isSelf && (
-              <PostComposer
-                onCreated={(created) => setPosts((prev) => [created, ...prev])}
-              />
+              <PostComposer onCreated={(created) => setPosts((prev) => [created, ...prev])} />
             )}
             {posts.length === 0 ? (
               <div className="rounded-2xl border border-line bg-card p-8 text-center text-sm text-muted">
@@ -394,50 +513,18 @@ export default function ProfilePage() {
       )}
 
       {tab === 'about' && (
-        <section className="grid gap-4 rounded-2xl border border-line bg-card p-6 sm:grid-cols-2">
-          {[
-            ['Bio', profile.bio || 'No bio added yet'],
-            ['Work', profile.work || 'Not specified'],
-            ['Education', profile.education || 'Not specified'],
-            ['Current city', profile.location || 'Not specified'],
-            ['Hometown', profile.hometown || 'Not specified'],
-            ['Relationship', profile.relationship || 'Not specified'],
-            ['Website', profile.website || 'Not specified'],
-            ['Email verification', profile.isVerified ? 'Verified account' : 'Unverified'],
-          ].map(([label, val]) => (
-            <div key={label} className="rounded-xl border border-line bg-canvas p-4">
-              <p className="text-[11px] font-semibold tracking-wider text-muted uppercase">
-                {label}
-              </p>
-              <p className="mt-1 text-sm text-ink">{val}</p>
-            </div>
-          ))}
-        </section>
+        <ProfileAboutSection
+          profile={profile}
+          isSelf={isSelf}
+          postsCount={postsCount}
+          onEdit={() => setEditOpen(true)}
+          onSelectTab={setTab}
+        />
       )}
 
-      {tab === 'friends' && (
-        <section className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
-          {(profile.friends || []).length === 0 ? (
-            <div className="col-span-full rounded-2xl border border-line bg-card p-8 text-center text-sm text-muted">
-              No friends listed yet.
-            </div>
-          ) : (
-            profile.friends.map((f) => (
-              <Link
-                key={f._id}
-                to={`/profile/${f.username}`}
-                className="flex items-center gap-3 rounded-2xl border border-line bg-card p-3.5 transition hover:border-line-strong hover:bg-subtle"
-              >
-                <Avatar user={f} size="md" />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-ink">{f.name}</p>
-                  <p className="truncate text-xs text-muted">{f.location || `@${f.username}`}</p>
-                </div>
-              </Link>
-            ))
-          )}
-        </section>
-      )}
+      {tab === 'followers' && renderConnectionGrid(followersList, 'No followers yet.')}
+      {tab === 'following' && renderConnectionGrid(followingList, 'Not following anyone yet.')}
+      {tab === 'friends' && renderConnectionGrid(friendsList, 'No friends listed yet.')}
 
       {tab === 'photos' && (
         <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">

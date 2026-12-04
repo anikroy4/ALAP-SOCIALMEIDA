@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import {
+  checkUsername,
   demoLogin,
   forgotPassword,
   getGoogleConfig,
@@ -33,6 +34,7 @@ router.get('/google/start', googleOAuthStart);
 router.get('/google/callback', googleOAuthCallback);
 router.post('/google', authLimiter, googleIdTokenLogin);
 
+router.get('/check-username', checkUsername);
 router.post('/register', authLimiter, register);
 router.post('/login', authLimiter, login);
 router.post('/demo', demoLogin);

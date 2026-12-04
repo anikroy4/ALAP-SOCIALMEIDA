@@ -1,5 +1,7 @@
 import mongoose from 'mongoose';
+import { clearRefreshCookie } from '../middleware/auth.js';
 import { toPublicUploadUrl } from '../middleware/upload.js';
+import Event from '../models/Event.js';
 import Post from '../models/Post.js';
 import User from '../models/User.js';
 import { createNotification } from '../utils/notify.js';
@@ -12,7 +14,10 @@ export async function getProfile(req, res) {
     ? { _id: idOrUsername }
     : { username: idOrUsername.toLowerCase() };
 
-  const target = await User.findOne(query).populate('friends', USER_CARD_FIELDS);
+  const target = await User.findOne(query)
+    .populate('friends', USER_CARD_FIELDS)
+    .populate('followers', USER_CARD_FIELDS)
+    .populate('following', USER_CARD_FIELDS);
   if (!target) {
     return res.status(404).json({ message: 'User not found' });
   }
@@ -400,28 +405,219 @@ export async function toggleFollow(req, res) {
       User.findByIdAndUpdate(meId, { $addToSet: { following: targetId } }),
       User.findByIdAndUpdate(targetId, { $addToSet: { followers: meId } }),
     ]);
+    await createNotification({
+      recipient: targetId,
+      actor: meId,
+      type: 'new_follower',
+    });
   }
 
-  const updatedMe = await User.findById(meId);
-  res.json({ following: !alreadyFollowing, user: updatedMe.toSafeProfile() });
+  const [updatedMe, updatedTarget] = await Promise.all([
+    User.findById(meId),
+    User.findById(targetId).select('followers following'),
+  ]);
+  res.json({
+    following: !alreadyFollowing,
+    followersCount: updatedTarget?.followers?.length || 0,
+    followingCount: updatedTarget?.following?.length || 0,
+    user: updatedMe.toSafeProfile(),
+  });
 }
 
 export async function updateSettings(req, res) {
-  const { defaultPostAudience, whoCanSendRequests, showOnlineStatus } = req.body;
   const user = req.user;
+  const {
+    defaultPostAudience,
+    profileVisibility,
+    whoCanSendRequests,
+    whoCanMessageMe,
+    showOnlineStatus,
+    showReadReceipts,
+    allowTagging,
+    searchableByEmail,
+    notificationSettings,
+    preferences,
+  } = req.body;
 
   if (['public', 'friends', 'only_me'].includes(defaultPostAudience)) {
     user.privacy.defaultPostAudience = defaultPostAudience;
   }
+  if (['public', 'friends'].includes(profileVisibility)) {
+    user.privacy.profileVisibility = profileVisibility;
+  }
   if (['everyone', 'friends_of_friends'].includes(whoCanSendRequests)) {
     user.privacy.whoCanSendRequests = whoCanSendRequests;
   }
-  if (typeof showOnlineStatus === 'boolean') {
-    user.privacy.showOnlineStatus = showOnlineStatus;
+  if (['everyone', 'friends'].includes(whoCanMessageMe)) {
+    user.privacy.whoCanMessageMe = whoCanMessageMe;
+  }
+  if (typeof showOnlineStatus === 'boolean') user.privacy.showOnlineStatus = showOnlineStatus;
+  if (typeof showReadReceipts === 'boolean') user.privacy.showReadReceipts = showReadReceipts;
+  if (typeof allowTagging === 'boolean') user.privacy.allowTagging = allowTagging;
+  if (typeof searchableByEmail === 'boolean') user.privacy.searchableByEmail = searchableByEmail;
+
+  if (notificationSettings && typeof notificationSettings === 'object') {
+    const keys = [
+      'reactions',
+      'comments',
+      'friendRequests',
+      'followers',
+      'mentions',
+      'events',
+      'emailDigest',
+    ];
+    for (const k of keys) {
+      if (typeof notificationSettings[k] === 'boolean') {
+        user.notificationSettings[k] = notificationSettings[k];
+      }
+    }
+  }
+
+  if (preferences && typeof preferences === 'object') {
+    if (['cobalt', 'indigo', 'emerald', 'rose', 'amber', 'ink'].includes(preferences.accentColor)) {
+      user.preferences.accentColor = preferences.accentColor;
+    }
+    if (['comfortable', 'compact'].includes(preferences.density)) {
+      user.preferences.density = preferences.density;
+    }
+    if (typeof preferences.autoplayVideos === 'boolean') {
+      user.preferences.autoplayVideos = preferences.autoplayVideos;
+    }
+    if (typeof preferences.language === 'string' && preferences.language.trim()) {
+      user.preferences.language = preferences.language.trim().slice(0, 40);
+    }
   }
 
   await user.save({ validateBeforeSave: false });
   res.json({ user: user.toSafeProfile() });
+}
+
+export async function getBlockedUsers(req, res) {
+  const me = await User.findById(req.user._id).populate('blockedUsers', USER_CARD_FIELDS).lean();
+  res.json({ blockedUsers: me?.blockedUsers || [] });
+}
+
+export async function blockUser(req, res) {
+  const targetId = req.params.id;
+  const meId = req.user._id;
+  if (targetId === meId.toString()) {
+    return res.status(400).json({ message: 'You cannot block yourself' });
+  }
+  const exists = await User.exists({ _id: targetId });
+  if (!exists) return res.status(404).json({ message: 'User not found' });
+
+  await Promise.all([
+    User.findByIdAndUpdate(meId, {
+      $addToSet: { blockedUsers: targetId },
+      $pull: {
+        friends: targetId,
+        followers: targetId,
+        following: targetId,
+        friendRequestsReceived: targetId,
+        friendRequestsSent: targetId,
+      },
+    }),
+    User.findByIdAndUpdate(targetId, {
+      $pull: {
+        friends: meId,
+        followers: meId,
+        following: meId,
+        friendRequestsReceived: meId,
+        friendRequestsSent: meId,
+      },
+    }),
+  ]);
+
+  const updatedMe = await User.findById(meId);
+  res.json({ message: 'User blocked', user: updatedMe.toSafeProfile() });
+}
+
+export async function unblockUser(req, res) {
+  const targetId = req.params.id;
+  const updatedMe = await User.findByIdAndUpdate(
+    req.user._id,
+    { $pull: { blockedUsers: targetId } },
+    { new: true }
+  );
+  res.json({ message: 'User unblocked', user: updatedMe.toSafeProfile() });
+}
+
+export async function exportMyData(req, res) {
+  const [me, posts, events] = await Promise.all([
+    User.findById(req.user._id)
+      .populate('friends', 'name username')
+      .populate('followers', 'name username')
+      .populate('following', 'name username')
+      .lean(),
+    Post.find({ author: req.user._id }).sort({ createdAt: -1 }).lean(),
+    Event.find({ $or: [{ host: req.user._id }, { going: req.user._id }] }).lean(),
+  ]);
+
+  res.json({
+    exportedAt: new Date().toISOString(),
+    account: {
+      name: me.name,
+      username: me.username,
+      email: me.email,
+      bio: me.bio,
+      work: me.work,
+      education: me.education,
+      location: me.location,
+      hometown: me.hometown,
+      website: me.website,
+      relationship: me.relationship,
+      birthday: me.birthday,
+      createdAt: me.createdAt,
+      privacy: me.privacy,
+      notificationSettings: me.notificationSettings,
+      preferences: me.preferences,
+    },
+    connections: {
+      friends: me.friends || [],
+      followers: me.followers || [],
+      following: me.following || [],
+    },
+    posts,
+    events,
+  });
+}
+
+export async function deleteAccount(req, res) {
+  const { password } = req.body || {};
+  const user = await User.findById(req.user._id).select('+password');
+  if (!user) return res.status(404).json({ message: 'Account not found' });
+
+  if (user.password) {
+    if (!password) {
+      return res.status(400).json({ message: 'Enter your password to confirm account deletion' });
+    }
+    const valid = await user.comparePassword(password);
+    if (!valid) {
+      return res.status(400).json({ message: 'Incorrect password' });
+    }
+  }
+
+  const uid = user._id;
+  await Promise.all([
+    Post.deleteMany({ author: uid }),
+    User.updateMany(
+      {},
+      {
+        $pull: {
+          friends: uid,
+          followers: uid,
+          following: uid,
+          friendRequestsReceived: uid,
+          friendRequestsSent: uid,
+          blockedUsers: uid,
+        },
+      }
+    ),
+    user.deleteOne(),
+  ]);
+
+  clearRefreshCookie(res);
+  res.json({ message: 'Your Alap account has been permanently deleted' });
 }
 
 export async function changePassword(req, res) {

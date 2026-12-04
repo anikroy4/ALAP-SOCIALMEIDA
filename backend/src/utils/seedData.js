@@ -125,13 +125,28 @@ export async function seedDatabaseIfEmpty() {
   anika.friends = [farhan._id, maya._id, tariq._id];
   anika.friendRequestsReceived = [nadia._id];
   anika.following = [farhan._id, maya._id, tariq._id];
+  anika.followers = [farhan._id, maya._id, tariq._id, nadia._id];
 
   farhan.friends = [anika._id, maya._id, rafiul._id];
+  farhan.following = [anika._id, maya._id, rafiul._id];
+  farhan.followers = [anika._id, maya._id, rafiul._id];
+
   maya.friends = [anika._id, farhan._id, tariq._id, nadia._id];
+  maya.following = [anika._id, farhan._id, tariq._id];
+  maya.followers = [anika._id, farhan._id, tariq._id, nadia._id, rafiul._id];
+
   tariq.friends = [anika._id, maya._id];
+  tariq.following = [anika._id, maya._id];
+  tariq.followers = [anika._id, maya._id];
+
   nadia.friends = [maya._id];
   nadia.friendRequestsSent = [anika._id];
+  nadia.following = [anika._id, maya._id];
+  nadia.followers = [maya._id];
+
   rafiul.friends = [farhan._id];
+  rafiul.following = [farhan._id, maya._id];
+  rafiul.followers = [farhan._id];
 
   // Dynamic birthdays relative to today so the Birthdays card always has live data
   const localNow = new Date();

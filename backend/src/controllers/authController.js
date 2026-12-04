@@ -71,15 +71,29 @@ export async function getGoogleConfig(_req, res) {
   });
 }
 
+export async function checkUsername(req, res) {
+  const raw = String(req.query.username || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]/g, '');
+
+  if (raw.length < 3) {
+    return res.json({ available: false, reason: 'At least 3 characters required' });
+  }
+
+  const taken = await User.exists({ username: raw });
+  res.json({ available: !taken, username: raw });
+}
+
 export async function register(req, res) {
-  const { name, email, password } = req.body;
+  const { name, email, password, username: requestedUsername, birthday, gender } = req.body;
 
   if (!name?.trim() || !email?.trim() || !password) {
     return res.status(400).json({ message: 'Full name, email, and password are required' });
   }
 
-  if (password.length < 6) {
-    return res.status(400).json({ message: 'Password must be at least 6 characters' });
+  if (password.length < 8) {
+    return res.status(400).json({ message: 'Password must be at least 8 characters' });
   }
 
   const normalizedEmail = email.trim().toLowerCase();
@@ -88,7 +102,40 @@ export async function register(req, res) {
     return res.status(409).json({ message: 'An account with this email already exists' });
   }
 
-  const username = await generateUniqueUsername(name.trim(), normalizedEmail);
+  let parsedBirthday = null;
+  if (birthday) {
+    const dt = new Date(birthday);
+    if (Number.isNaN(dt.getTime())) {
+      return res.status(400).json({ message: 'Please provide a valid date of birth' });
+    }
+    const minAgeCutoff = new Date();
+    minAgeCutoff.setFullYear(minAgeCutoff.getFullYear() - 13);
+    if (dt > minAgeCutoff) {
+      return res.status(400).json({ message: 'You must be at least 13 years old to join Alap' });
+    }
+    parsedBirthday = dt;
+  }
+
+  let username;
+  if (requestedUsername?.trim()) {
+    const clean = requestedUsername
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]/g, '');
+    if (clean.length < 3) {
+      return res.status(400).json({ message: 'Username must be at least 3 valid characters' });
+    }
+    if (await User.exists({ username: clean })) {
+      return res.status(409).json({ message: 'That username is already taken' });
+    }
+    username = clean;
+  } else {
+    username = await generateUniqueUsername(name.trim(), normalizedEmail);
+  }
+
+  const validGenders = ['', 'Female', 'Male', 'Non-binary', 'Prefer not to say'];
+  const cleanGender = validGenders.includes(gender) ? gender : '';
+
   const otp = String(crypto.randomInt(100000, 999999));
   const rawToken = crypto.randomBytes(32).toString('hex');
 
@@ -97,6 +144,8 @@ export async function register(req, res) {
     username,
     email: normalizedEmail,
     password,
+    birthday: parsedBirthday,
+    gender: cleanGender,
     authProvider: 'local',
     isVerified: false,
     emailVerifyOtpHash: sha256(otp),

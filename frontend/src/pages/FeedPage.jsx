@@ -10,6 +10,7 @@ import { fetchStories } from '../store/slices/storiesSlice';
 
 const FILTERS = [
   { id: 'all', label: 'For you' },
+  { id: 'following', label: 'Following' },
   { id: 'friends', label: 'Friends' },
   { id: 'media', label: 'Photos & Video' },
 ];

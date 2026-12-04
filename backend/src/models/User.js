@@ -68,6 +68,11 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    gender: {
+      type: String,
+      enum: ['', 'Female', 'Male', 'Non-binary', 'Prefer not to say'],
+      default: '',
+    },
     pinnedPost: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Post',
@@ -90,10 +95,16 @@ const userSchema = new mongoose.Schema(
     followers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     following: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     savedPosts: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Post' }],
+    blockedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     privacy: {
       defaultPostAudience: {
         type: String,
         enum: ['public', 'friends', 'only_me'],
+        default: 'public',
+      },
+      profileVisibility: {
+        type: String,
+        enum: ['public', 'friends'],
         default: 'public',
       },
       whoCanSendRequests: {
@@ -101,9 +112,55 @@ const userSchema = new mongoose.Schema(
         enum: ['everyone', 'friends_of_friends'],
         default: 'everyone',
       },
+      whoCanMessageMe: {
+        type: String,
+        enum: ['everyone', 'friends'],
+        default: 'everyone',
+      },
       showOnlineStatus: {
         type: Boolean,
         default: true,
+      },
+      showReadReceipts: {
+        type: Boolean,
+        default: true,
+      },
+      allowTagging: {
+        type: Boolean,
+        default: true,
+      },
+      searchableByEmail: {
+        type: Boolean,
+        default: true,
+      },
+    },
+    notificationSettings: {
+      reactions: { type: Boolean, default: true },
+      comments: { type: Boolean, default: true },
+      friendRequests: { type: Boolean, default: true },
+      followers: { type: Boolean, default: true },
+      mentions: { type: Boolean, default: true },
+      events: { type: Boolean, default: true },
+      emailDigest: { type: Boolean, default: false },
+    },
+    preferences: {
+      accentColor: {
+        type: String,
+        enum: ['cobalt', 'indigo', 'emerald', 'rose', 'amber', 'ink'],
+        default: 'cobalt',
+      },
+      density: {
+        type: String,
+        enum: ['comfortable', 'compact'],
+        default: 'comfortable',
+      },
+      autoplayVideos: {
+        type: Boolean,
+        default: true,
+      },
+      language: {
+        type: String,
+        default: 'English',
       },
     },
     lastActiveAt: {
@@ -143,6 +200,7 @@ userSchema.methods.toSafeProfile = function toSafeProfile() {
     website: this.website,
     relationship: this.relationship,
     birthday: this.birthday,
+    gender: this.gender,
     pinnedPost: this.pinnedPost,
     isVerified: this.isVerified,
     friends: this.friends,
@@ -151,7 +209,10 @@ userSchema.methods.toSafeProfile = function toSafeProfile() {
     followers: this.followers,
     following: this.following,
     savedPosts: this.savedPosts,
+    blockedUsers: this.blockedUsers,
     privacy: this.privacy,
+    notificationSettings: this.notificationSettings,
+    preferences: this.preferences,
     lastActiveAt: this.lastActiveAt,
     createdAt: this.createdAt,
   };
