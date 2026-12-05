@@ -40,15 +40,46 @@ const app = express();
 app.set('trust proxy', 1);
 const server = http.createServer(app);
 
-const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+const staticAllowedOrigins = [
+  process.env.CLIENT_URL || 'http://localhost:5173',
+  process.env.RENDER_EXTERNAL_URL || '',
+  process.env.SERVER_URL || '',
+]
+  .join(',')
   .split(',')
   .map((o) => o.trim().replace(/\/+$/, ''))
   .filter(Boolean);
 
-const corsOptions = {
+function isOriginAllowed(origin, req) {
+  if (!origin) return true;
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  if (staticAllowedOrigins.includes('*') || staticAllowedOrigins.includes(cleanOrigin)) {
+    return true;
+  }
+  if (req) {
+    const host = (req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+    if (
+      host &&
+      (cleanOrigin === `https://${host}` || cleanOrigin === `http://${host}`)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const corsDelegate = (req, callback) => {
+  const origin = req.headers.origin;
+  if (isOriginAllowed(origin, req)) {
+    return callback(null, { origin: true, credentials: true });
+  }
+  return callback(new Error(`CORS blocked origin: ${origin}`));
+};
+
+const socketCorsOptions = {
   origin(origin, callback) {
-    const cleanOrigin = origin ? origin.replace(/\/+$/, '') : '';
-    if (!origin || allowedOrigins.includes(cleanOrigin) || allowedOrigins.includes('*')) {
+    // Allow explicit origins + any *.onrender.com when deployed on Render
+    if (isOriginAllowed(origin) || (origin && /\.onrender\.com$/i.test(origin))) {
       return callback(null, true);
     }
     return callback(new Error(`CORS blocked origin: ${origin}`));
@@ -75,7 +106,7 @@ app.use(
     },
   })
 );
-app.use(cors(corsOptions));
+app.use(cors(corsDelegate));
 app.use(compressJson());
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '5mb' }));
@@ -152,7 +183,7 @@ app.use(errorHandler);
 
 // Real-time Socket.IO
 const io = new SocketIOServer(server, {
-  cors: corsOptions,
+  cors: socketCorsOptions,
 });
 initSockets(io);
 
