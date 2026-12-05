@@ -44,6 +44,8 @@ const staticAllowedOrigins = [
   process.env.CLIENT_URL || 'http://localhost:5173',
   process.env.RENDER_EXTERNAL_URL || '',
   process.env.SERVER_URL || '',
+  'https://alap-eight.vercel.app',
+  'https://alap-socialmeida.onrender.com',
 ]
   .join(',')
   .split(',')
@@ -78,8 +80,11 @@ const corsDelegate = (req, callback) => {
 
 const socketCorsOptions = {
   origin(origin, callback) {
-    // Allow explicit origins + any *.onrender.com when deployed on Render
-    if (isOriginAllowed(origin) || (origin && /\.onrender\.com$/i.test(origin))) {
+    // Allow explicit origins + deployed Render/Vercel origins
+    if (
+      isOriginAllowed(origin) ||
+      (origin && /\.(onrender\.com|vercel\.app)$/i.test(origin))
+    ) {
       return callback(null, true);
     }
     return callback(new Error(`CORS blocked origin: ${origin}`));

@@ -30,6 +30,9 @@ export function getSocketBaseUrl() {
   if (configured && !(isBrowserRemote() && isLocalUrl(configured))) {
     return configured;
   }
+  if (typeof window !== 'undefined' && /\.vercel\.app$/i.test(window.location.hostname)) {
+    return 'https://alap-socialmeida.onrender.com';
+  }
   return (import.meta.env.PROD || isBrowserRemote()) && typeof window !== 'undefined'
     ? window.location.origin
     : 'http://localhost:5000';
