@@ -15,7 +15,7 @@ export async function connectDB() {
   if (mongoUri) {
     try {
       const conn = await mongoose.connect(mongoUri, {
-        serverSelectionTimeoutMS: 3500,
+        serverSelectionTimeoutMS: process.env.NODE_ENV === 'production' ? 10000 : 3500,
         maxPoolSize: Number(process.env.MONGO_MAX_POOL_SIZE) || 50,
         minPoolSize: 5,
       });
@@ -30,6 +30,10 @@ export async function connectDB() {
         `[DB] External MongoDB unreachable (${err.message}). Falling back to local in-memory MongoDB for development...`
       );
     }
+  } else if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'MONGO_URI environment variable is required when running in production mode.'
+    );
   }
 
   return connectInMemoryDB();

@@ -47,6 +47,10 @@ npm install
 npm run dev
 ```
 
+## Deploying on Render
+
+Deploy the repository as a single **Web Service** using the included `render.yaml` Blueprint. Keep the Root Directory blank; the build installs backend and frontend dependencies and builds the frontend, and the backend serves the built app. Set `MONGO_URI` to your MongoDB Atlas connection string and `CLIENT_URL` to the deployed service URL when prompted. The Blueprint generates the JWT secrets.
+
 ## Environment Variables
 
 Copy `backend/.env.example` → `backend/.env` and `frontend/.env.example` → `frontend/.env` to configure production MongoDB Atlas, Google OAuth 2.0 credentials (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `VITE_GOOGLE_CLIENT_ID`), and Nodemailer SMTP settings.
