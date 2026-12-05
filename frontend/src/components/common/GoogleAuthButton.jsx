@@ -5,11 +5,11 @@ import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { googleLoginUser } from '../../store/slices/authSlice';
 import { addToast } from '../../store/slices/uiSlice';
+import { getApiBaseUrl } from '../../utils/env';
 import ModalDialog from './ModalDialog';
 
 const ENV_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
-const API_BASE =
-  import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api');
+const API_BASE = getApiBaseUrl();
 
 export default function GoogleAuthButton() {
   const dispatch = useDispatch();

@@ -1,6 +1,6 @@
-const API_BASE =
-  import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api');
-const ASSET_BASE = API_BASE.replace(/\/api\/?$/, '');
+import { getApiBaseUrl } from './env';
+
+const ASSET_BASE = getApiBaseUrl().replace(/\/api\/?$/, '');
 
 export function resolveMediaUrl(url) {
   if (!url) return '';

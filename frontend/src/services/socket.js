@@ -23,13 +23,10 @@ import {
 import { fetchStories } from '../store/slices/storiesSlice';
 import { addToast } from '../store/slices/uiSlice';
 import { describeNotification } from '../utils/format';
+import { getSocketBaseUrl } from '../utils/env';
 import { emitLive } from '../utils/liveBus';
 
-const SOCKET_URL =
-  import.meta.env.VITE_SOCKET_URL ||
-  (import.meta.env.PROD && typeof window !== 'undefined'
-    ? window.location.origin
-    : 'http://localhost:5000');
+const SOCKET_URL = getSocketBaseUrl();
 
 let socket = null;
 const debounceTimers = new Map();
