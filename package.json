@@ -6,8 +6,10 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "build": "npm --prefix backend install --omit=dev && npm --prefix frontend install --include=dev && npm --prefix frontend run build",
-    "build:render": "npm --prefix backend install --omit=dev && npm --prefix frontend install --include=dev && npm --prefix frontend run build",
+    "postinstall": "node scripts/render-build.mjs",
+    "build": "node scripts/render-build.mjs",
+    "build:force": "node scripts/render-build.mjs --force",
+    "build:render": "node scripts/render-build.mjs",
     "build:backend": "npm --prefix backend install --omit=dev",
     "build:frontend": "npm --prefix frontend install --include=dev && npm --prefix frontend run build",
     "start": "npm --prefix backend start"
