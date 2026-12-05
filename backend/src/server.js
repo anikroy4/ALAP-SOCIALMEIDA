@@ -56,11 +56,23 @@ const corsOptions = {
   credentials: true,
 };
 
-// Security headers via Helmet (allow cross-origin uploads for frontend media)
+// Security headers via Helmet (configured for SPA, Google OAuth, Fonts, Sockets, and media)
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' },
     crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'", 'https://accounts.google.com'],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://accounts.google.com'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+        mediaSrc: ["'self'", 'blob:', 'https:'],
+        connectSrc: ["'self'", 'https:', 'ws:', 'wss:'],
+        frameSrc: ["'self'", 'https://accounts.google.com'],
+      },
+    },
   })
 );
 app.use(cors(corsOptions));
